@@ -1,0 +1,261 @@
+# =============================================================================
+# rules.yaml — Regras de decisão do AntiBot Gateway
+# Motor de avaliação: internal/rules/engine.go
+# Tipos de regra: ip_asn | fingerprint | behavior | composite
+# Operadores: eq | neq | gt | lt | gte | lte | in | not_in | contains
+# =============================================================================
+
+version: "1.0"
+
+rules:
+
+  # ---------------------------------------------------------------------------
+  # BLOCO 1: Regras de IP/ASN — verificadas primeiro (mais baratas)
+  # ---------------------------------------------------------------------------
+
+  - id: block_known_datacenter_asn
+    description: "Bloqueia IPs de datacenters conhecidos sem sessão válida"
+    type: ip_asn
+    priority: 100
+    enabled: true
+    conditions:
+      - field: IsDatacenterASN
+        op: eq
+        value: true
+      - field: PassedChallenge   # só bloqueia se ainda não passou pelo desafio
+        op: eq
+        value: false
+    action:
+      decision: CHALLENGE
+      score_delta: 30
+      reason: "datacenter_asn"
+      tags: [asn, datacenter]
+
+  - id: block_tor_exit_nodes
+    description: "Bloqueia saídas da rede Tor"
+    type: ip_asn
+    priority: 95
+    enabled: true
+    conditions:
+      - field: IsTorExitNode
+        op: eq
+        value: true
+    action:
+      decision: BLOCK
+      score_delta: 100
+      reason: "tor_exit_node"
+      tags: [tor, anonymizer]
+
+  - id: challenge_vpn_proxy
+    description: "Desafia IPs de VPN/proxy comercial"
+    type: ip_asn
+    priority: 80
+    enabled: true
+    conditions:
+      - field: IsVPN
+        op: eq
+        value: true
+      - field: PassedChallenge
+        op: eq
+        value: false
+    action:
+      decision: CHALLENGE
+      score_delta: 20
+      reason: "vpn_proxy_detected"
+      tags: [vpn, proxy]
+
+  # ---------------------------------------------------------------------------
+  # BLOCO 2: Regras de Fingerprint TLS/JA3
+  # ---------------------------------------------------------------------------
+
+  - id: block_known_bot_ja3
+    description: "Bloqueia JA3 hashes de ferramentas de bot conhecidas"
+    type: fingerprint
+    priority: 90
+    enabled: true
+    conditions:
+      - field: JA3IsKnownBot
+        op: eq
+        value: true
+    action:
+      decision: BLOCK
+      score_delta: 80
+      reason: "known_bot_ja3"
+      tags: [ja3, bot]
+
+  - id: challenge_mismatched_ja3_ua
+    description: "Desafia quando JA3 e User-Agent são inconsistentes"
+    type: fingerprint
+    priority: 85
+    enabled: true
+    conditions:
+      - field: UAJAMismatch
+        op: eq
+        value: true
+    action:
+      decision: CHALLENGE
+      score_delta: 40
+      reason: "ja3_ua_mismatch"
+      tags: [ja3, useragent, mismatch]
+
+  - id: challenge_headless_browser
+    description: "Desafia browsers detectados como headless"
+    type: fingerprint
+    priority: 88
+    enabled: true
+    conditions:
+      - field: IsHeadless
+        op: eq
+        value: true
+    action:
+      decision: CHALLENGE
+      score_delta: 60
+      reason: "headless_browser_detected"
+      tags: [headless, fingerprint]
+
+  - id: block_confirmed_headless_no_mouse
+    description: "Bloqueia headless + sem movimento de mouse (automação clara)"
+    type: composite
+    priority: 95
+    enabled: true
+    conditions:
+      - field: IsHeadless
+        op: eq
+        value: true
+      - field: NormalizedMouseEntropy
+        op: lt
+        value: 0.05
+    action:
+      decision: BLOCK
+      score_delta: 100
+      reason: "headless_no_mouse_entropy"
+      tags: [headless, automation, block]
+
+  # ---------------------------------------------------------------------------
+  # BLOCO 3: Regras de Comportamento (sinais do desafio JS)
+  # ---------------------------------------------------------------------------
+
+  - id: challenge_low_mouse_entropy
+    description: "Desafia requests com entropia de mouse suspeita"
+    type: behavior
+    priority: 70
+    enabled: true
+    conditions:
+      - field: NormalizedMouseEntropy
+        op: lt
+        value: 0.1
+      - field: PassedChallenge
+        op: eq
+        value: false
+    action:
+      decision: CHALLENGE
+      score_delta: 25
+      reason: "low_mouse_entropy"
+      tags: [behavior, mouse]
+
+  - id: block_too_fast_response
+    description: "Bloqueia quando timing do desafio é impossível para humano"
+    type: behavior
+    priority: 92
+    enabled: true
+    conditions:
+      - field: ChallengTimingMs
+        op: lt
+        value: 50          # menos de 50ms = automação clara
+    action:
+      decision: BLOCK
+      score_delta: 90
+      reason: "challenge_too_fast"
+      tags: [behavior, timing, automation]
+
+  - id: challenge_no_fonts
+    description: "Desafia browsers sem fontes instaladas (headless típico)"
+    type: behavior
+    priority: 65
+    enabled: true
+    conditions:
+      - field: DetectedFontsCount
+        op: lt
+        value: 3
+      - field: PassedChallenge
+        op: eq
+        value: false
+    action:
+      decision: CHALLENGE
+      score_delta: 20
+      reason: "no_fonts_detected"
+      tags: [behavior, fonts, headless]
+
+  # ---------------------------------------------------------------------------
+  # BLOCO 4: Score acumulado — decisão baseada em pontuação total
+  # ---------------------------------------------------------------------------
+
+  - id: block_high_risk_score
+    description: "Bloqueia qualquer request com score acumulado crítico"
+    type: composite
+    priority: 50
+    enabled: true
+    conditions:
+      - field: RiskScore
+        op: gte
+        value: 85
+    action:
+      decision: BLOCK
+      score_delta: 0
+      reason: "high_risk_score_accumulated"
+      tags: [score, block]
+
+  - id: challenge_elevated_risk_score
+    description: "Desafia requests com score elevado mas não crítico"
+    type: composite
+    priority: 45
+    enabled: true
+    conditions:
+      - field: RiskScore
+        op: gte
+        value: 50
+      - field: RiskScore
+        op: lt
+        value: 85
+      - field: PassedChallenge
+        op: eq
+        value: false
+    action:
+      decision: CHALLENGE
+      score_delta: 0
+      reason: "elevated_risk_score"
+      tags: [score, challenge]
+
+  # ---------------------------------------------------------------------------
+  # BLOCO 5: Regras de confiança (reduzem score)
+  # ---------------------------------------------------------------------------
+
+  - id: trust_valid_session
+    description: "Reduz score para requisições com sessão de acesso válida"
+    type: behavior
+    priority: 10
+    enabled: true
+    conditions:
+      - field: PassedChallenge
+        op: eq
+        value: true
+    action:
+      decision: ALLOW
+      score_delta: -50
+      reason: "valid_access_session"
+      tags: [trust, session]
+
+  - id: trust_human_mouse
+    description: "Reduz score para mouse com entropia alta (comportamento humano)"
+    type: behavior
+    priority: 8
+    enabled: true
+    conditions:
+      - field: NormalizedMouseEntropy
+        op: gte
+        value: 0.7
+    action:
+      decision: ALLOW
+      score_delta: -20
+      reason: "high_mouse_entropy"
+      tags: [trust, behavior, mouse]

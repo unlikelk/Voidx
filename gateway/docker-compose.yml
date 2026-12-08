@@ -1,0 +1,141 @@
+version: "3.9"
+
+# =============================================================================
+# docker-compose.yml — AntiBot/Cloaking Gateway
+# Serviços: openresty (edge), go-backend (decisão), redis (cache), postgres (logs)
+# =============================================================================
+
+services:
+
+  # ─── OpenResty (Nginx + LuaJIT) ───────────────────────────────────────────
+  openresty:
+    image: openresty/openresty:1.25.3-1-alpine
+    container_name: gw_openresty
+    restart: unless-stopped
+    ports:
+      - "443:443"   # HTTPS principal (stream block → TLS preread → JA3)
+      - "80:80"     # HTTP → redirect para HTTPS
+    volumes:
+      - ./nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro
+      - ./lua:/usr/local/openresty/nginx/lua:ro
+      - ./static:/usr/local/openresty/nginx/static:ro
+      - ./certs:/etc/nginx/certs:ro    # certificados TLS (gerar com mkcert ou Let's Encrypt)
+      - openresty_logs:/var/log/nginx
+    depends_on:
+      - go-backend
+      - redis
+    networks:
+      - gateway_net
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    # TODO: configurar healthcheck via /health
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ─── Go Backend (motor de decisão) ────────────────────────────────────────
+  go-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.go       # TODO: criar Dockerfile.go (ver comentário abaixo)
+    container_name: gw_go_backend
+    restart: unless-stopped
+    expose:
+      - "8080"                        # não exposto externamente; só acessível pelo OpenResty
+    volumes:
+      - ./rules.yaml:/app/rules.yaml:ro
+      - ./config.yaml:/app/config.yaml:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - gateway_net
+    environment:
+      - REDIS_ADDR=redis:6379
+      - POSTGRES_DSN=postgres://gateway:gateway@postgres:5432/gateway?sslmode=disable
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Redis (cache de decisões e sessões) ──────────────────────────────────
+  redis:
+    image: redis:7.2-alpine
+    container_name: gw_redis
+    restart: unless-stopped
+    expose:
+      - "6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - gateway_net
+    command: >
+      redis-server
+      --save 60 1
+      --loglevel warning
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ─── PostgreSQL (log de decisões e blocklist persistente) ─────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: gw_postgres
+    restart: unless-stopped
+    expose:
+      - "5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # TODO: montar scripts de migration em /docker-entrypoint-initdb.d/
+      # - ./migrations:/docker-entrypoint-initdb.d:ro
+    networks:
+      - gateway_net
+    environment:
+      POSTGRES_USER:     gateway
+      POSTGRES_PASSWORD: gateway         # TODO: usar secret ou variável externa
+      POSTGRES_DB:       gateway
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway -d gateway"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+# =============================================================================
+# Networks & Volumes
+# =============================================================================
+
+networks:
+  gateway_net:
+    driver: bridge
+
+volumes:
+  redis_data:
+  postgres_data:
+  openresty_logs:
+
+# =============================================================================
+# TODO: Dockerfile.go (sketch — criar na raiz do projeto)
+# =============================================================================
+#
+# FROM golang:1.22-alpine AS builder
+# WORKDIR /app
+# COPY go.mod go.sum ./
+# RUN go mod download
+# COPY . .
+# RUN CGO_ENABLED=0 GOOS=linux go build -o gateway ./cmd/server
+#
+# FROM gcr.io/distroless/static-debian12
+# COPY --from=builder /app/gateway /gateway
+# EXPOSE 8080
+# ENTRYPOINT ["/gateway"]

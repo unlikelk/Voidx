@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verificação de Segurança</title>
+<style>
+  :root {
+    --bg:      #0d0d0f;
+    --surface: #18181c;
+    --border:  #2a2a30;
+    --fg:      #e8e8f0;
+    --muted:   #6b6b7a;
+    --accent:  #7c5cfc;
+    --ok:      #22c55e;
+    --err:     #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0 }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2.5rem 2rem;
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+  }
+  .shield {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    display: block;
+  }
+  h1 { font-size: 1.25rem; margin-bottom: .5rem }
+  p  { color: var(--muted); font-size: .9rem; line-height: 1.6; margin-bottom: 1.5rem }
+  .bar-wrap {
+    background: var(--border);
+    border-radius: 999px;
+    height: 6px;
+    overflow: hidden;
+    margin-bottom: .75rem;
+  }
+  .bar {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width .3s ease;
+  }
+  .status { font-size: .82rem; color: var(--muted); min-height: 1.2em }
+  .status.ok  { color: var(--ok) }
+  .status.err { color: var(--err) }
+  canvas { display: none }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <span class="shield">🔒</span>
+  <h1>Verificando seu navegador</h1>
+  <p>Aguarde enquanto confirmamos que você não é um bot automatizado.</p>
+  <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+  <div class="status" id="status">Inicializando…</div>
+  <!-- Canvas oculto usado para fingerprinting -->
+  <canvas id="fp-canvas" width="300" height="150"></canvas>
+</div>
+
+<script>
+// =============================================================================
+// challenge.js — Coleta de sinais de fingerprint do browser
+// SKELETON: cada função contém a estrutura e comentários de implementação.
+// A lógica real de hash/entropia/nonce deve ser preenchida aqui.
+// =============================================================================
+
+(function() {
+  "use strict";
+
+  // Configuração injetada pelo servidor (token único por sessão)
+  // TODO: o servidor deve embutir esses valores via template antes de servir
+  const CONFIG = {
+    challengeToken: document.cookie.match(/gw_challenge=([^;]+)/)?.[1] ?? "",
+    nonce: "",        // TODO: injetar nonce do servidor para proof-of-work
+    verifyEndpoint: "/api/verify",
+  };
+
+  // Estado do desafio
+  const state = {
+    mousePositions: [],   // para cálculo de entropia
+    startTime: Date.now(),
+    signals: {},
+  };
+
+  // ---------------------------------------------------------------------------
+  // UI helpers
+  // ---------------------------------------------------------------------------
+  const bar    = document.getElementById("bar");
+  const status = document.getElementById("status");
+
+  function setProgress(pct, msg, cls) {
+    bar.style.width = pct + "%";
+    status.textContent = msg;
+    status.className = "status" + (cls ? " " + cls : "");
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. WebGL fingerprint
+  // Detecta headless browsers (sem GPU real), VMs e ambientes emulados
+  // ---------------------------------------------------------------------------
+  function collectWebGL() {
+    // TODO: criar WebGLRenderingContext
+    // TODO: extrair WEBGL_debug_renderer_info (renderer + vendor strings)
+    // TODO: gerar hash MD5/SHA1 da string "vendor|renderer"
+    // TODO: comparar contra lista local de headless conhecidos (opcional)
+    // Retorno esperado: { renderer, vendor, hash }
+    return { renderer: "", vendor: "", hash: "" };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. Canvas fingerprint
+  // Detecta inconsistências de renderização de fonte/antialiasing
+  // ---------------------------------------------------------------------------
+  function collectCanvas() {
+    // TODO: desenhar texto com múltiplas fontes e emojis no canvas#fp-canvas
+    // TODO: chamar canvas.toDataURL() e fazer hash do resultado
+    // Notas:
+    //   - Browsers reais produzem hashes ligeiramente diferentes por OS
+    //   - Headless Chrome produz hash idêntico em toda instância
+    //   - Bloqueadores de fingerprint retornam canvas em branco → hash "zero"
+    // Retorno esperado: string hash
+    const canvas = document.getElementById("fp-canvas");
+    try {
+      const ctx = canvas.getContext("2d");
+      // TODO: ctx.fillStyle = "#f60"; ctx.fillRect(0,0,300,150);
+      // TODO: ctx.fillStyle = "#069"; ctx.font = "18px Arial"; ctx.fillText("fingerprint🤖", 10, 50);
+      // TODO: return sha256(canvas.toDataURL());
+      return "";
+    } catch(e) {
+      return "canvas_blocked";
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. Fonts detection
+  // Detecta discrepâncias entre fontes declaradas no UA e fontes reais
+  // ---------------------------------------------------------------------------
+  function collectFonts() {
+    // TODO: usar técnica de measureText para detectar presença de fontes
+    // Fontes de referência: "Arial", "Helvetica", "Times New Roman",
+    //   "Courier New", "Verdana", "Georgia", "Impact", "Comic Sans MS"
+    // Método: comparar width de texto renderizado com fonte base vs. target
+    // Retorno esperado: string[] de fontes detectadas
+    return [];
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Mouse entropy
+  // Bots geralmente movem o mouse em padrão regular ou não movem
+  // ---------------------------------------------------------------------------
+  function startMouseTracking() {
+    document.addEventListener("mousemove", function(e) {
+      state.mousePositions.push({ x: e.clientX, y: e.clientY, t: Date.now() });
+      // Limitar a 100 amostras
+      if (state.mousePositions.length > 100) state.mousePositions.shift();
+    }, { passive: true });
+  }
+
+  function calculateMouseEntropy() {
+    // TODO: calcular entropia de Shannon dos deltas (dx, dy) entre amostras
+    // TODO: normalizar para 0.0–1.0 (0 = movimento robótico, 1 = humano)
+    // Retorno esperado: float 0.0–1.0
+    return state.mousePositions.length > 5 ? 0.5 : 0.0;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. Proof-of-work leve (nonce challenge)
+  // Força o cliente a gastar CPU — impede ataques de replay em massa
+  // ---------------------------------------------------------------------------
+  function solveNonce(nonce) {
+    // TODO: implementar hashcash simples:
+    //   encontrar X tal que SHA256(nonce + X).startsWith("00")
+    //   (dificuldade configurável pelo servidor)
+    // Retorno esperado: string X (solução)
+    return "";
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. Coleta de metadados do browser
+  // ---------------------------------------------------------------------------
+  function collectBrowserMeta() {
+    return {
+      screen_res:  `${screen.width}x${screen.height}`,
+      color_depth: screen.colorDepth,
+      timezone:    Intl.DateTimeFormat().resolvedOptions().timeZone,
+      lang:        navigator.language,
+      platform:    navigator.platform,
+      // TODO: detectar plugins instalados (navigator.plugins)
+      // TODO: detectar suporte a WebAssembly
+      // TODO: detectar features de API presentes vs. ausentes em headless
+      //   (ex: navigator.getBattery, window.chrome, window.outerWidth)
+      has_touch:   navigator.maxTouchPoints > 0,
+      concurrency: navigator.hardwareConcurrency,
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. Submit ao backend
+  // ---------------------------------------------------------------------------
+  async function submitFingerprint(payload) {
+    // TODO: fazer POST /api/verify com o payload completo
+    // TODO: tratar resposta:
+    //   { status: "ok" }     → redirecionar ao destino original
+    //   { status: "failed" } → mostrar mensagem de erro e tentar novamente
+    //                          (com limite de tentativas)
+    const res = await fetch(CONFIG.verifyEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return res.json();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pipeline principal
+  // ---------------------------------------------------------------------------
+  async function runChallenge() {
+    startMouseTracking();
+
+    setProgress(10, "Coletando dados do ambiente…");
+    await sleep(300);
+
+    // Fase 1: sinais passivos
+    const webgl      = collectWebGL();
+    const canvasHash = collectCanvas();
+    const fonts      = collectFonts();
+    const meta       = collectBrowserMeta();
+
+    setProgress(40, "Analisando comportamento…");
+    await sleep(500);
+
+    // Fase 2: aguardar algum movimento de mouse (ou timeout)
+    await sleep(800);
+    const mouseEntropy = calculateMouseEntropy();
+
+    setProgress(70, "Resolvendo desafio…");
+    const nonceResponse = solveNonce(CONFIG.nonce);
+
+    setProgress(90, "Verificando…");
+
+    const payload = {
+      challenge_token: CONFIG.challengeToken,
+      webgl_hash:      webgl.hash,
+      canvas_hash:     canvasHash,
+      fonts_list:      fonts.join(","),
+      screen_res:      meta.screen_res,
+      timezone:        meta.timezone,
+      mouse_entropy:   mouseEntropy,
+      timing_ms:       Date.now() - state.startTime,
+      nonce:           nonceResponse,
+      // TODO: incluir meta completo
+    };
+
+    try {
+      const result = await submitFingerprint(payload);
+      if (result.status === "ok") {
+        setProgress(100, "Verificado! Redirecionando…", "ok");
+        // TODO: redirecionar para result.redirect_to ou document.referrer
+        setTimeout(() => window.location.reload(), 800);
+      } else {
+        setProgress(100, "Falha na verificação. Tente novamente.", "err");
+        // TODO: mostrar botão de retry
+      }
+    } catch(err) {
+      setProgress(100, "Erro de rede. Recarregando…", "err");
+      setTimeout(() => window.location.reload(), 2000);
+    }
+  }
+
+  function sleep(ms) {
+    return new Promise(r => setTimeout(r, ms));
+  }
+
+  // Iniciar quando o DOM estiver pronto
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runChallenge);
+  } else {
+    runChallenge();
+  }
+})();
+</script>
+</body>
+</html>

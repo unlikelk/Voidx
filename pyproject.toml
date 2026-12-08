@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nexis"
+version = "1.0.0"
+description = "Headless Android remote-management agent & C2 server"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "rich>=13.0",
+    "cryptography>=42.0",
+]
+
+[project.scripts]
+nexis = "nexis.cli:main"
+c2 = "nexis.c2:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["nexis*"]
+
+[tool.setuptools.package-data]
+nexis = ["web/dist/*", "web/dist/assets/*"]

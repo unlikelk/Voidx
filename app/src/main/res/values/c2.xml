@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="c2_url" translatable="false"></string>
+    <string name="c2_key" translatable="false">8e7cd0244c8a595bbd2f1df859ff2cf77f7eb170485afbc4fd19d59b00d41d13</string>
+    <string name="c2_pin" translatable="false"></string>
+</resources>

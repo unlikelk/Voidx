@@ -1,0 +1,41 @@
+[
+ {
+  "file": "nexis-20261206T044858Z-direct.apk",
+  "latest": false,
+  "built_at": "20261206T044858Z",
+  "c2_url": "",
+  "enc": true,
+  "pin_set": false,
+  "psk_fp": "01c15234c674",
+  "signer_sha256": "sha256withrsa",
+  "sha256": "8cf078bb8c8f6cf9e0a68bb2bd8fa471a6a9a57e23cf04062dc7f48bec6e4149",
+  "size": 234264,
+  "keystore": "release.keystore"
+ },
+ {
+  "file": "nexis-20261206T044958Z-direct.apk",
+  "latest": false,
+  "built_at": "20261206T044958Z",
+  "c2_url": "",
+  "enc": true,
+  "pin_set": false,
+  "psk_fp": "01c15234c674",
+  "signer_sha256": "sha256withrsa",
+  "sha256": "28309a1531b8a75174481347d9ebacc99205d54e5afee23736500d8ec943872c",
+  "size": 234264,
+  "keystore": "release.keystore"
+ },
+ {
+  "file": "nexis-20261206T180320Z-direct.apk",
+  "latest": true,
+  "built_at": "20261206T180320Z",
+  "c2_url": "",
+  "enc": true,
+  "pin_set": false,
+  "psk_fp": "01c15234c674",
+  "signer_sha256": "sha256withrsa",
+  "sha256": "6d837ee6addb596a21bb8b40ee033b4748f8aaf8810ca720f41ea46c5d1cef61",
+  "size": 234264,
+  "keystore": "release.keystore"
+ }
+]

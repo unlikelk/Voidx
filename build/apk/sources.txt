@@ -1,0 +1,14 @@
+/home/lucsa/Downloads/AndroRemote-main/build/apk/gen/com/nexis/agent/R.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/MainActivity.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/CaptureService.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/ConsentActivity.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/RemoteService.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/NotifsListener.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/KeepAliveJob.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/ClipboardActivity.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/WatchdogReceiver.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/C2Beacon.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/RemoteAccessibilityService.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/SmsReceiver.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/BootReceiver.java
+/home/lucsa/Downloads/AndroRemote-main/app/src/main/java/com/nexis/agent/UpdateReceiver.java
